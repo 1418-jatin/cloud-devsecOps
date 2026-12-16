@@ -1,0 +1,57 @@
+fullnameOverride: "cloudpulse"
+
+backend:
+  replicaCount: 2
+  image:
+    repository: cloudpulse-backend
+    tag: latest
+    pullPolicy: IfNotPresent
+  port: 8000
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 300m
+      memory: 256Mi
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 6
+    targetCPUUtilizationPercentage: 70
+
+frontend:
+  replicaCount: 2
+  image:
+    repository: cloudpulse-frontend
+    tag: latest
+    pullPolicy: IfNotPresent
+  port: 8080
+  serviceType: ClusterIP
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 150m
+      memory: 128Mi
+
+redis:
+  enabled: true
+  image: redis:7.4-alpine
+  port: 6379
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 150m
+      memory: 128Mi
+
+ingress:
+  enabled: true
+  className: nginx
+  host: cloudpulse.local
+
+networkPolicy:
+  enabled: true

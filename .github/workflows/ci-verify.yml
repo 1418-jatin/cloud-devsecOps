@@ -1,0 +1,41 @@
+name: CI Verification
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  backend-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies & run pytest
+        working-directory: app/backend
+        run: |
+          pip install -r requirements-dev.txt
+          flake8 app tests --max-line-length=120
+          pytest -v --cov=app
+
+  docker-and-helm-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build container images
+        run: |
+          docker build -t cloudpulse-backend:ci app/backend
+          docker build -t cloudpulse-frontend:ci app/frontend
+      - name: Run Trivy image scan
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: cloudpulse-backend:ci
+          format: table
+          exit-code: "0"
+          severity: HIGH,CRITICAL
+      - name: Helm lint
+        uses: azure/setup-helm@v4
+      - run: helm lint helm/cloudpulse

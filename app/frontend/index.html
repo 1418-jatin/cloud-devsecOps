@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CloudPulse — SRE Service Health Dashboard</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card: #111827;
+      --border: #1f2937;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --green: #10b981;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --accent: #38bdf8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 2rem;
+      line-height: 1.5;
+    }
+    .container { max-width: 960px; margin: 0 auto; }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 2rem;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 1rem;
+    }
+    h1 { font-size: 1.5rem; color: var(--accent); }
+    .meta { font-size: 0.85rem; color: var(--muted); }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 1rem;
+      margin-bottom: 2rem;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.25rem;
+    }
+    .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; }
+    .badge {
+      padding: 0.2rem 0.6rem;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+    .healthy { background: rgba(16,185,129,0.15); color: var(--green); }
+    .degraded { background: rgba(245,158,11,0.15); color: var(--amber); }
+    .down { background: rgba(239,68,68,0.15); color: var(--red); }
+    form {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      background: var(--card);
+      border: 1px solid var(--border);
+      padding: 1rem;
+      border-radius: 10px;
+    }
+    input, select, button {
+      padding: 0.55rem 0.85rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #0f172a;
+      color: var(--text);
+      font-size: 0.9rem;
+    }
+    button {
+      background: var(--accent);
+      color: #0b1120;
+      font-weight: 600;
+      border: none;
+      cursor: pointer;
+    }
+    button:hover { opacity: 0.9; }
+    .delete-btn {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 0.2rem 0.5rem;
+      font-size: 0.75rem;
+    }
+    .delete-btn:hover { color: var(--red); border-color: var(--red); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>CloudPulse SRE Dashboard</h1>
+        <p class="meta" id="build-meta">Connecting to backend...</p>
+      </div>
+      <span class="badge healthy" id="api-status">Checking</span>
+    </header>
+
+    <section class="grid" id="services-grid"></section>
+
+    <form id="add-form">
+      <input type="text" id="name" placeholder="Service name (e.g. Order API)" required />
+      <select id="env">
+        <option value="production">production</option>
+        <option value="staging">staging</option>
+        <option value="dev">dev</option>
+      </select>
+      <select id="status">
+        <option value="healthy">healthy</option>
+        <option value="degraded">degraded</option>
+        <option value="down">down</option>
+      </select>
+      <input type="text" id="team" placeholder="Owner team (e.g. core-sre)" required />
+      <button type="submit">Register Service</button>
+    </form>
+  </div>
+
+  <script>
+    async function loadHealth() {
+      try {
+        const res = await fetch('/api/health');
+        const data = await res.json();
+        document.getElementById('build-meta').textContent = `Version: ${data.version} | Commit: ${data.git_sha}`;
+        document.getElementById('api-status').textContent = 'API Healthy';
+      } catch {
+        document.getElementById('api-status').textContent = 'API Unreachable';
+        document.getElementById('api-status').className = 'badge down';
+      }
+    }
+
+    async function loadServices() {
+      const res = await fetch('/api/services');
+      const services = await res.json();
+      const grid = document.getElementById('services-grid');
+      grid.innerHTML = services.map(s => `
+        <div class="card">
+          <div class="card-header">
+            <strong>${s.name}</strong>
+            <span class="badge ${s.status}">${s.status}</span>
+          </div>
+          <p class="meta">Env: ${s.environment} | Team: ${s.owner_team}</p>
+          <div style="margin-top: 0.75rem; text-align: right;">
+            <button class="delete-btn" onclick="deleteService('${s.id}')">Remove</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function deleteService(id) {
+      await fetch(`/api/services/${id}`, { method: 'DELETE' });
+      loadServices();
+    }
+
+    document.getElementById('add-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      await fetch('/api/services', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: document.getElementById('name').value,
+          environment: document.getElementById('env').value,
+          status: document.getElementById('status').value,
+          owner_team: document.getElementById('team').value,
+        })
+      });
+      e.target.reset();
+      loadServices();
+    });
+
+    loadHealth();
+    loadServices();
+  </script>
+</body>
+</html>

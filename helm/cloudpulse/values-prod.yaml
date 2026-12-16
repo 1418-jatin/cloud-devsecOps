@@ -1,0 +1,19 @@
+backend:
+  replicaCount: 3
+  image:
+    pullPolicy: Always
+  autoscaling:
+    enabled: true
+    minReplicas: 3
+    maxReplicas: 10
+    targetCPUUtilizationPercentage: 65
+
+frontend:
+  replicaCount: 3
+  image:
+    pullPolicy: Always
+
+ingress:
+  enabled: true
+  className: nginx
+  host: cloudpulse.example.com
