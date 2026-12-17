@@ -8,7 +8,7 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: https://github.com/YOUR_GITHUB_USERNAME/cloudpulse-devsecops.git
+    repoURL: https://github.com/1418-jatin/cloudpulse-devsecops.git
     targetRevision: main
     path: helm/cloudpulse
     helm:
