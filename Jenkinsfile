@@ -10,15 +10,16 @@ pipeline {
     parameters {
         choice(name: 'DEPLOY_TARGET', choices: ['helm-local', 'gitops-pr', 'skip'], description: 'Target deployment strategy')
         booleanParam(name: 'RUN_SONARQUBE', defaultValue: false, description: 'Enable SonarQube static analysis & Quality Gate')
+        booleanParam(name: 'RUN_AI_ANALYSIS', defaultValue: false, description: 'Enable ForgeAI code review and security analysis')
         string(name: 'DOCKER_REGISTRY', defaultValue: 'docker.io/your-dockerhub-username', description: 'Container registry prefix')
     }
 
     environment {
-        APP_VERSION      = "1.0.${BUILD_NUMBER}"
-        BACKEND_IMAGE    = "${params.DOCKER_REGISTRY}/cloudpulse-backend"
-        FRONTEND_IMAGE   = "${params.DOCKER_REGISTRY}/cloudpulse-frontend"
-        K8S_NAMESPACE    = "cloudpulse"
-        HELM_RELEASE     = "cloudpulse"
+        APP_VERSION = "1.0.${BUILD_NUMBER}"
+        BACKEND_IMAGE = "${params.DOCKER_REGISTRY}/cloudpulse-backend"
+        FRONTEND_IMAGE = "${params.DOCKER_REGISTRY}/cloudpulse-frontend"
+        K8S_NAMESPACE = "cloudpulse"
+        HELM_RELEASE = "cloudpulse"
     }
 
     stages {
@@ -29,6 +30,35 @@ pipeline {
                     env.GIT_SHA = sh(script: "git rev-parse --short HEAD", returnStdout: true).trim()
                 }
                 echo "Building CloudPulse version=${APP_VERSION}, commit=${env.GIT_SHA}"
+            }
+        }
+
+        // NEW: AI-POWERED CODE AND SECURITY ANALYSIS
+        stage('ForgeAI Code & Security Analysis') {
+            when {
+                expression { return params.RUN_AI_ANALYSIS == true }
+            }
+            steps {
+                script {
+                    def report = forgeAI(
+                        analyzers: [
+                            'code-review',
+                            'vulnerability',
+                            'test-gaps',
+                            'dependency-risk',
+                            'pipeline-advisor',
+                            'release-readiness'
+                        ],
+                        sourceGlob: 'app/**/*.py,app/**/*.js,app/**/*.ts,app/**/*.jsx,app/**/*.tsx',
+                        contextInfo: 'CloudPulse DevSecOps project with Python backend, frontend, Docker, Jenkins, Helm and Kubernetes deployment.',
+                        failOnCritical: false,
+                        failOnSeverity: 'none',
+                        minAnalyzerScore: 0
+                    )
+
+                    echo "ForgeAI Composite Score: ${report.compositeScore}/10"
+                    echo "ForgeAI Findings: ${report.totalFindings}"
+                }
             }
         }
 
